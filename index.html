@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Igor Oliveira — Editor de Vídeo // HUD</title>
+<meta name="description" content="Igor Oliveira — Editor de vídeo mobile e PC. Gameplay, marketing digital, conteúdo para YouTube, Shorts e TikTok.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#050607;
+    --panel:#0c0f0e;
+    --panel-2:#101413;
+    --line:#1d2624;
+    --neon:#39ff9d;
+    --neon-2:#00e5ff;
+    --warn:#ff3d5e;
+    --text-hi:#eafff2;
+    --text-mid:#7fa398;
+    --text-low:#3e534d;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    color:var(--text-hi);
+    font-family:'Space Grotesk',sans-serif;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:'JetBrains Mono',monospace;}
+  ::selection{background:var(--neon);color:#000;}
+  a{color:inherit;text-decoration:none;}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 26px;}
+  a:focus-visible, button:focus-visible{outline:2px solid var(--neon-2);outline-offset:3px;}
+
+  /* ---------- background grid + scanlines ---------- */
+  .bg-grid{
+    position:fixed;inset:0;z-index:0;pointer-events:none;
+    background-image:
+      linear-gradient(rgba(57,255,157,.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(57,255,157,.05) 1px, transparent 1px);
+    background-size:42px 42px;
+    mask-image:radial-gradient(ellipse 80% 60% at 50% 20%, #000 40%, transparent 100%);
+  }
+  .scanlines{
+    position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.35;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,.25) 0px, rgba(0,0,0,.25) 1px, transparent 1px, transparent 3px);
+  }
+  .glow-spot{
+    position:fixed;top:-10%;left:50%;transform:translateX(-50%);
+    width:900px;height:900px;border-radius:50%;
+    background:radial-gradient(circle, rgba(57,255,157,.14), transparent 65%);
+    z-index:0;pointer-events:none;filter:blur(40px);
+  }
+  main, header, footer{position:relative;z-index:2;}
+
+  /* ---------- nav ---------- */
+  header{
+    position:sticky;top:0;z-index:50;
+    background:rgba(5,6,7,.75);
+    backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--line);
+  }
+  .nav{display:flex;align-items:center;justify-content:space-between;padding:16px 26px;max-width:1200px;margin:0 auto;}
+  .logo{font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:700;letter-spacing:.02em;}
+  .logo .dot{color:var(--neon);}
+  .nav-links{display:flex;gap:26px;font-family:'JetBrains Mono',monospace;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-mid);}
+  .nav-links a{position:relative;padding-bottom:2px;}
+  .nav-links a:hover{color:var(--neon);}
+  .nav-cta{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;font-weight:700;text-transform:uppercase;
+    padding:9px 16px;border:1px solid var(--neon);color:var(--neon);
+    border-radius:4px;transition:all .2s ease;
+  }
+  .nav-cta:hover{background:var(--neon);color:#000;}
+  @media (max-width:760px){ .nav-links{display:none;} }
+
+  /* ---------- hero ---------- */
+  .hero{min-height:90vh;display:flex;flex-direction:column;justify-content:center;padding:100px 0 50px;}
+  .status-line{
+    display:flex;align-items:center;gap:10px;
+    font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.08em;
+    color:var(--text-mid);text-transform:uppercase;margin-bottom:26px;
+  }
+  .status-dot{width:8px;height:8px;border-radius:50%;background:var(--neon);box-shadow:0 0 10px var(--neon);animation:pulse 1.8s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+  .hero h1{
+    font-size:clamp(46px,9vw,104px);
+    font-weight:700;line-height:1;letter-spacing:-.02em;
+  }
+  .hero h1 .accent{color:var(--neon);}
+  .hero-terminal{
+    margin-top:28px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:14px;line-height:1.8;color:var(--text-mid);
+    max-width:600px;
+    border-left:2px solid var(--line);
+    padding-left:18px;
+  }
+  .hero-terminal .prompt{color:var(--neon-2);}
+  .type-cursor{display:inline-block;width:8px;height:16px;background:var(--neon);margin-left:2px;animation:blink 1s step-end infinite;vertical-align:middle;}
+  @keyframes blink{50%{opacity:0;}}
+  .hero-actions{margin-top:38px;display:flex;flex-wrap:wrap;gap:14px;}
+  .btn{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:14px 24px;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;
+    text-transform:uppercase;letter-spacing:.05em;border-radius:4px;
+    transition:transform .2s ease, box-shadow .2s ease;
+  }
+  .btn-primary{background:var(--neon);color:#000;box-shadow:0 0 24px -6px rgba(57,255,157,.6);}
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 0 34px -4px rgba(57,255,157,.85);}
+  .btn-ghost{border:1px solid var(--line);color:var(--text-hi);}
+  .btn-ghost:hover{border-color:var(--neon-2);color:var(--neon-2);}
+
+  /* ---------- ticker ---------- */
+  .ticker-wrap{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel);overflow:hidden;padding:14px 0;}
+  .ticker{display:flex;width:max-content;animation:tick 24s linear infinite;}
+  .ticker span{
+    font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--text-mid);padding:0 24px;white-space:nowrap;border-right:1px solid var(--line);
+  }
+  .ticker span.on{color:var(--neon);}
+  @keyframes tick{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+
+  /* ---------- sections ---------- */
+  section{padding:110px 0;}
+  .section-head{margin-bottom:50px;max-width:680px;}
+  .tag-line{
+    font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--neon-2);margin-bottom:14px;display:flex;align-items:center;gap:8px;
+  }
+  .tag-line::before{content:'//';color:var(--text-low);}
+  .section-head h2{font-size:clamp(30px,5vw,48px);font-weight:700;letter-spacing:-.01em;}
+  .section-head p{margin-top:14px;color:var(--text-mid);font-size:15px;line-height:1.65;}
+
+  .reveal{opacity:0;transform:translateY(24px);transition:opacity .6s ease, transform .6s ease;}
+  .reveal.in{opacity:1;transform:translateY(0);}
+
+  /* ---------- about panel ---------- */
+  .about-panel{
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:36px;display:grid;grid-template-columns:1.3fr 1fr;gap:44px;
+  }
+  .about-panel p{color:var(--text-mid);font-size:15.5px;line-height:1.75;margin-bottom:16px;}
+  .about-panel strong{color:var(--text-hi);}
+  .metric{display:flex;justify-content:space-between;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--line);}
+  .metric:last-child{border-bottom:0;}
+  .metric .k{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-low);text-transform:uppercase;letter-spacing:.06em;}
+  .metric .v{font-family:'JetBrains Mono',monospace;font-size:18px;color:var(--neon);font-weight:700;}
+  @media (max-width:860px){ .about-panel{grid-template-columns:1fr;} }
+
+  /* ---------- tools row ---------- */
+  .tools-row{display:flex;flex-wrap:wrap;gap:12px;}
+  .tool-chip{
+    font-family:'JetBrains Mono',monospace;font-size:13px;
+    border:1px solid var(--line);border-radius:100px;padding:10px 20px;
+    color:var(--text-mid);transition:all .2s ease;
+  }
+  .tool-chip:hover{border-color:var(--neon);color:var(--neon);}
+
+  /* ---------- bento video grid ---------- */
+  .bento{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    grid-auto-rows:200px;
+    gap:14px;
+  }
+  .bento-item{
+    position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);
+    background:var(--panel);cursor:pointer;
+  }
+  .bento-item.big{grid-column:span 2;grid-row:span 2;}
+  .bento-item.tall{grid-row:span 2;}
+  .bento-item img, .bento-item iframe{width:100%;height:100%;object-fit:cover;display:block;border:0;}
+  .bento-meta{
+    position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;
+    padding:16px;background:linear-gradient(0deg, rgba(0,0,0,.88) 0%, rgba(0,0,0,.15) 55%, transparent 100%);
+  }
+  .bento-meta .tag{
+    font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--neon);margin-bottom:6px;
+  }
+  .bento-meta h3{font-size:15px;font-weight:600;line-height:1.3;}
+  .bento-item.big .bento-meta h3{font-size:19px;}
+  .rec-dot{
+    position:absolute;top:14px;right:14px;
+    display:flex;align-items:center;gap:6px;
+    font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--warn);
+    background:rgba(0,0,0,.6);padding:4px 8px;border-radius:100px;
+  }
+  .rec-dot::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--warn);animation:pulse 1.2s ease-in-out infinite;}
+  .play-icon{
+    position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    width:46px;height:46px;border-radius:50%;
+    background:rgba(0,0,0,.55);border:1px solid var(--neon);
+    display:flex;align-items:center;justify-content:center;
+    transition:transform .2s ease, background .2s ease;
+  }
+  .bento-item:hover .play-icon{transform:translate(-50%,-50%) scale(1.1);background:var(--neon);}
+  .bento-item:hover .play-icon svg path{fill:#000;}
+  .play-icon svg{width:16px;height:16px;margin-left:2px;}
+
+  @media (max-width:900px){
+    .bento{grid-template-columns:repeat(2,1fr);grid-auto-rows:180px;}
+    .bento-item.big{grid-column:span 2;grid-row:span 2;}
+  }
+  @media (max-width:560px){
+    .bento{grid-template-columns:1fr;grid-auto-rows:220px;}
+    .bento-item.big, .bento-item.tall{grid-column:span 1;grid-row:span 1;}
+  }
+
+  .more-soon{
+    margin-top:26px;text-align:center;font-family:'JetBrains Mono',monospace;
+    font-size:12px;color:var(--text-low);letter-spacing:.05em;text-transform:uppercase;
+  }
+
+  /* ---------- services ---------- */
+  .services{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+  .service{
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:28px;
+    transition:border-color .2s ease;
+  }
+  .service:hover{border-color:var(--neon-2);}
+  .service .idx{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--neon);margin-bottom:16px;}
+  .service h3{font-size:18px;margin-bottom:10px;font-weight:600;}
+  .service p{font-size:14px;color:var(--text-mid);line-height:1.6;}
+  @media (max-width:860px){ .services{grid-template-columns:1fr;} }
+
+  /* ---------- contact ---------- */
+  .contact-panel{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:64px 44px;text-align:center;position:relative;overflow:hidden;
+  }
+  .contact-panel::before{
+    content:'';position:absolute;inset:0;
+    background:radial-gradient(circle at 50% 0%, rgba(57,255,157,.12), transparent 60%);
+  }
+  .contact-panel h2{position:relative;font-size:clamp(32px,5.5vw,52px);font-weight:700;margin-bottom:16px;}
+  .contact-panel h2 .accent{color:var(--neon);}
+  .contact-panel p{position:relative;color:var(--text-mid);max-width:460px;margin:0 auto 34px;font-size:15px;}
+  .contact-actions{position:relative;display:flex;justify-content:center;gap:14px;flex-wrap:wrap;}
+
+  footer{border-top:1px solid var(--line);padding:32px 0;}
+  .footer-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-low);}
+  .footer-row a:hover{color:var(--neon);}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;}
+  }
+</style>
+</head>
+<body>
+
+<div class="glow-spot"></div>
+<div class="bg-grid"></div>
+<div class="scanlines"></div>
+
+<header>
+  <nav class="nav">
+    <div class="logo">IGOR<span class="dot">_</span>EDIT</div>
+    <div class="nav-links">
+      <a href="#reel">reel</a>
+      <a href="#sobre">sobre</a>
+      <a href="#servicos">serviços</a>
+      <a href="#contato">contato</a>
+    </div>
+    <a class="nav-cta" id="navWhats" href="#" target="_blank" rel="noopener">falar_agora</a>
+  </nav>
+</header>
+
+<main>
+
+  <!-- ===================== HERO ===================== -->
+  <section class="hero wrap">
+    <div class="status-line"><span class="status-dot"></span> disponível para novos projetos</div>
+    <h1>IGOR<br>OLIVEIRA<span class="accent">.</span></h1>
+    <div class="hero-terminal">
+      <span class="prompt">&gt;</span> editor de vídeo mobile &amp; pc<br>
+      <span class="prompt">&gt;</span> gameplay // marketing digital // shorts<br>
+      <span class="prompt">&gt;</span> pronto pra próxima entrega<span class="type-cursor"></span>
+    </div>
+    <div class="hero-actions">
+      <a class="btn btn-primary" id="heroWhats" href="#" target="_blank" rel="noopener">Fechar projeto</a>
+      <a class="btn btn-ghost" href="#reel">ver_reel ↓</a>
+    </div>
+  </section>
+
+  <div class="ticker-wrap" aria-hidden="true">
+    <div class="ticker" id="ticker"></div>
+  </div>
+
+  <!-- ===================== SOBRE ===================== -->
+  <section class="wrap" id="sobre">
+    <div class="section-head reveal">
+      <span class="tag-line">sobre</span>
+      <h2>Quem tá do outro lado do corte</h2>
+    </div>
+    <div class="about-panel reveal">
+      <div>
+        <p>Comecei a editar ainda <strong>criança</strong>, cortando vídeo pro meu próprio canal de games no YouTube — só porque gostava. Nunca parei.</p>
+        <p>Há <strong>1 ano</strong> edito profissionalmente: mobile (CapCut, AlightMotion, KineMaster) e <strong>Premiere Pro</strong> no PC, entregando conteúdo pra YouTube, Shorts e TikTok.</p>
+        <p>Transito bem entre <strong>gameplay/eSports</strong> e <strong>marketing digital</strong> — de vídeo de recrutamento eSports a comercial de conversão. Meta: entregar resultado, ser reconhecido pelo trabalho, e um dia editar pro mercado internacional.</p>
+      </div>
+      <div>
+        <div class="metric"><span class="k">Experiência</span><span class="v">1 ano</span></div>
+        <div class="metric"><span class="k">Idade</span><span class="v">21</span></div>
+        <div class="metric"><span class="k">Plataformas</span><span class="v">Mobile + PC</span></div>
+        <div class="metric"><span class="k">Foco</span><span class="v">Gameplay / Mkt</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== FERRAMENTAS ===================== -->
+  <section class="wrap">
+    <div class="section-head reveal">
+      <span class="tag-line">setup</span>
+      <h2>Ferramentas</h2>
+    </div>
+    <div class="tools-row reveal">
+      <span class="tool-chip mono">CapCut</span>
+      <span class="tool-chip mono">AlightMotion</span>
+      <span class="tool-chip mono">KineMaster</span>
+      <span class="tool-chip mono">Premiere Pro</span>
+    </div>
+  </section>
+
+  <!-- ===================== REEL ===================== -->
+  <section class="wrap" id="reel">
+    <div class="section-head reveal">
+      <span class="tag-line">portfólio</span>
+      <h2>O reel</h2>
+      <p>Trabalhos recentes — de vídeo de conversão a gameplay editado pra prender do segundo zero.</p>
+    </div>
+    <div id="bentoGrid" class="bento reveal"></div>
+    <p class="more-soon">+ novos vídeos sendo adicionados em breve</p>
+  </section>
+
+  <!-- ===================== SERVIÇOS ===================== -->
+  <section class="wrap" id="servicos">
+    <div class="section-head reveal">
+      <span class="tag-line">serviços</span>
+      <h2>O que eu entrego</h2>
+    </div>
+    <div class="services reveal">
+      <div class="service">
+        <div class="idx mono">01</div>
+        <h3>Edição de Gameplay</h3>
+        <p>Cortes dinâmicos, ritmo de jogo e destaques pra conteúdo de Free Fire e eSports que prende a audiência.</p>
+      </div>
+      <div class="service">
+        <div class="idx mono">02</div>
+        <h3>Vídeos de Marketing</h3>
+        <p>Promocionais, comerciais de produto e cases de venda focados em conversão.</p>
+      </div>
+      <div class="service">
+        <div class="idx mono">03</div>
+        <h3>Shorts &amp; TikTok</h3>
+        <p>Formato vertical pro algoritmo: gancho forte, legenda e ritmo de retenção.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== CONTATO ===================== -->
+  <section class="wrap" id="contato">
+    <div class="contact-panel reveal">
+      <h2>Bora criar<br><span class="accent">algo bom</span>?</h2>
+      <p>Tem um canal, uma marca ou um vídeo que precisa de edição de verdade? Me chama.</p>
+      <div class="contact-actions">
+        <a class="btn btn-primary" id="contactWhats" href="#" target="_blank" rel="noopener">WhatsApp</a>
+        <a class="btn btn-ghost" href="https://www.instagram.com/igoykz?igsh=dzQ3c3g4emdpMm8w" target="_blank" rel="noopener">Instagram @Igoykz</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap footer-row">
+    <span>© 2026 Igor Oliveira — Editor de Vídeo</span>
+    <span><a href="#contato">Disponível para projetos</a></span>
+  </div>
+</footer>
+
+<script>
+/* =========================================================
+   CONFIG — pra adicionar/trocar vídeos, edite só este array.
+   size: "big" (2x2), "tall" (1x2) ou omita pro padrão (1x1)
+   ========================================================= */
+const VIDEOS = [
+  { id:"Nzkw8LsW6fE", tag:"Conversão", title:"Divulgação de curso digital", size:"big" },
+  { id:"2ET8eUQHKck", tag:"Case de sucesso", title:"Estratégia de vendas digitais", size:"tall" },
+  { id:"JtMLNr9nXvw", tag:"Gameplay · eSports", title:"Recrutamento eSports" },
+  { id:"aGQXj1SNsC0", tag:"Free Fire", title:"Quanto vale a conta?" },
+  { id:"i6lc02rBn50", tag:"Comercial fictício", title:"Lançamento de notebook", size:"tall" },
+  { id:"0OCD-emAwbk", tag:"Promocional", title:"E-book de crochê" },
+  { id:"qhD5tCp3PoE", tag:"Comercial de produto", title:"Estética e nail design" },
+];
+
+const WHATS_NUMBER = "5585989364928";
+const WHATS_MSG = encodeURIComponent("Olá Igor! Vi seu portfólio de edição de vídeos e quero falar sobre um projeto.");
+const WHATS_LINK = `https://wa.me/${WHATS_NUMBER}?text=${WHATS_MSG}`;
+["navWhats","heroWhats","contactWhats"].forEach(id=>{
+  const el = document.getElementById(id);
+  if(el) el.href = WHATS_LINK;
+});
+
+/* ---------- build bento grid ---------- */
+const bentoGrid = document.getElementById("bentoGrid");
+VIDEOS.forEach(v=>{
+  const item = document.createElement("div");
+  item.className = `bento-item ${v.size || ""}`;
+  item.innerHTML = `
+    <img loading="lazy" src="https://img.youtube.com/vi/${v.id}/hqdefault.jpg" alt="${v.title}">
+    <div class="rec-dot mono">REC</div>
+    <div class="play-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="var(--neon)"/></svg></div>
+    <div class="bento-meta">
+      <span class="tag mono">${v.tag}</span>
+      <h3>${v.title}</h3>
+    </div>
+  `;
+  item.addEventListener("click", () => {
+    const iframe = document.createElement("iframe");
+    iframe.src = `https://www.youtube.com/embed/${v.id}?autoplay=1`;
+    iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+    iframe.allowFullscreen = true;
+    item.innerHTML = "";
+    item.appendChild(iframe);
+  }, { once:true });
+  bentoGrid.appendChild(item);
+});
+
+/* ---------- ticker content ---------- */
+const tools = ["CapCut","AlightMotion","KineMaster","Premiere Pro","YouTube","Shorts","TikTok","Gameplay","Marketing Digital"];
+const ticker = document.getElementById("ticker");
+const tickerHTML = tools.map((t,i)=>`<span class="mono ${i%3===0?'on':''}">${t}</span>`).join("");
+ticker.innerHTML = tickerHTML + tickerHTML;
+
+/* ---------- scroll reveal ---------- */
+const observer = new IntersectionObserver((entries)=>{
+  entries.forEach(entry=>{
+    if(entry.isIntersecting){
+      entry.target.classList.add("in");
+      observer.unobserve(entry.target);
+    }
+  });
+}, { threshold:0.15 });
+document.querySelectorAll(".reveal").forEach(el=>observer.observe(el));
+</script>
+
+</body>
+</html>
